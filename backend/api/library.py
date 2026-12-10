@@ -15,6 +15,9 @@ from ..services import acquisition, backfill, content_index
 
 router = APIRouter(prefix="/api/library", tags=["library"])
 
+PRIMARY_ARTIST = "COALESCE(NULLIF(TRIM(primary_artist), ''), primary_credit(artist))"
+VISIBLE_ARTIST_TRACKS = "file_status != 'missing' AND library_status != 'archived'"
+
 ALLOWED_SORTS = {
     "title", "artist", "album", "album_artist", "year", "duration",
     "format", "created_at", "file_size",
@@ -107,7 +110,7 @@ async def list_tracks(
         s = f"%{search}%"
         params.extend([s, s, s])
     if artist:
-        where.append("artist = ?")
+        where.append(f"{PRIMARY_ARTIST} = ?")
         params.append(artist)
     if album:
         where.append("album = ?")
@@ -131,6 +134,8 @@ async def list_tracks(
 
     where_clause = (" WHERE " + " AND ".join(where)) if where else ""
     safe_sort = sort if sort in ALLOWED_SORTS else "title"
+    if safe_sort == "artist":
+        safe_sort = f"{PRIMARY_ARTIST} COLLATE NOCASE"
     safe_order = "DESC" if order.upper() == "DESC" else "ASC"
 
     count_row = await fetch_one(
@@ -139,7 +144,7 @@ async def list_tracks(
     total = count_row["count"] if count_row else 0
 
     rows = await fetch_all(
-        f"SELECT * FROM tracks{where_clause} ORDER BY {safe_sort} {safe_order} LIMIT ? OFFSET ?",
+        f"SELECT * FROM tracks{where_clause} ORDER BY {safe_sort} {safe_order}, id ASC LIMIT ? OFFSET ?",
         tuple(params) + (limit, offset),
     )
     return {"tracks": rows, "total": total, "limit": limit, "offset": offset}
@@ -201,50 +206,27 @@ async def list_artists(
     search: str = Query("", max_length=100),
     sort: str = Query("", max_length=10),
 ):
-    """Distinct library artists with track counts.
-
-    With ?search=, returns a prefix-first, case-insensitive page of matches
-    ordered by track count — shaped for autocomplete dropdowns (the frontend
-    caps at 8 suggestions). With ?sort=count, the plain listing is ordered
-    by track count instead of alphabetically. Empty libraries return [].
-    """
+    """List the main artists and playable track counts used by the Library."""
     q = (search or "").strip()
-    if q:
-        like = f"%{q}%"
-        return await fetch_all(
-            """
-            SELECT name, SUM(track_count) as track_count, MIN(cover_id) as cover_id FROM (
-                SELECT COALESCE(NULLIF(primary_artist,''), artist) as name,
-                       COUNT(*) as track_count, MIN(id) as cover_id
-                FROM tracks WHERE file_status != 'missing'
-                GROUP BY COALESCE(NULLIF(primary_artist,''), artist)
-            )
-            WHERE name != '' AND (name LIKE ? COLLATE NOCASE
-                                  OR name LIKE ? COLLATE NOCASE)
-            GROUP BY name
-            ORDER BY track_count DESC, name ASC
-            LIMIT 20
-            """,
-            (like, like + "%"),
-        )
     order = ("track_count DESC, name COLLATE NOCASE ASC"
-             if sort == "count" else "name COLLATE NOCASE ASC")
+             if q or sort == "count" else "name COLLATE NOCASE ASC")
+    search_filter = f"AND {PRIMARY_ARTIST} LIKE ?" if q else ""
+    result_limit = "LIMIT 20" if q else ""
     return await fetch_all(f"""
-        SELECT COALESCE(NULLIF(primary_artist,''), artist) as name,
-               COUNT(*) as track_count, MIN(id) as cover_id
+        SELECT {PRIMARY_ARTIST} as name, COUNT(*) as track_count, MIN(id) as cover_id
         FROM tracks
-        WHERE file_status != 'missing' AND library_status != 'archived'
-        GROUP BY name ORDER BY {order}
-    """)
+        WHERE {VISIBLE_ARTIST_TRACKS} AND {PRIMARY_ARTIST} != '' {search_filter}
+        GROUP BY name ORDER BY {order} {result_limit}
+    """, (f"%{q}%",) if q else ())
 
 
 @router.get("/artists/{artist_name}")
 async def get_artist_tracks(artist_name: str):
     return await fetch_all(
-        """SELECT * FROM tracks
-           WHERE (primary_artist = ? OR artist = ?) AND file_status != 'missing'
-           ORDER BY album ASC, track_number ASC""",
-        (artist_name, artist_name),
+        f"""SELECT * FROM tracks
+            WHERE {PRIMARY_ARTIST} = ? AND {VISIBLE_ARTIST_TRACKS}
+            ORDER BY album ASC, track_number ASC""",
+        (artist_name,),
     )
 
 
@@ -280,9 +262,8 @@ async def library_stats():
         "WHERE file_status != 'missing' AND library_status != 'archived'"
     )
     artists = await fetch_one(
-        "SELECT COUNT(DISTINCT COALESCE(NULLIF(primary_artist,''), artist)) as c "
-        "FROM tracks "
-        "WHERE file_status != 'missing' AND library_status != 'archived'"
+        f"SELECT COUNT(DISTINCT NULLIF({PRIMARY_ARTIST}, '')) as c "
+        f"FROM tracks WHERE {VISIBLE_ARTIST_TRACKS}"
     )
     albums = await fetch_one(
         "SELECT COUNT(DISTINCT album) as c FROM tracks "

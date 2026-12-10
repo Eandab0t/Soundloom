@@ -153,6 +153,7 @@ class TestDownloadAuthorization:
                     return str(f)
                 return None
 
+            monkeypatch.setattr(D.DeezerDownloader, "_resolve_executable", lambda self: "deemix")
             monkeypatch.setattr(D.DeezerDownloader, "_run_deemix", fake_run_deemix)
             monkeypatch.setattr(D.DeezerDownloader, "_find_downloaded_file", fake_find)
 
@@ -189,6 +190,7 @@ class TestDownloadAuthorization:
                     "DRM-protected, or deemix has no valid ARL cookie."
                 )
 
+            monkeypatch.setattr(D.DeezerDownloader, "_resolve_executable", lambda self: "deemix")
             monkeypatch.setattr(D.DeezerDownloader, "_run_deemix", fake_run_deemix)
 
             candidate = SourceCandidate(
@@ -217,6 +219,7 @@ class TestDownloadAuthorization:
             async def fake_run_deemix(self, exe, dl_dir, bitrate, url):
                 raise RuntimeError("Region-locked: this track is not available in your country")
 
+            monkeypatch.setattr(D.DeezerDownloader, "_resolve_executable", lambda self: "deemix")
             monkeypatch.setattr(D.DeezerDownloader, "_run_deemix", fake_run_deemix)
 
             settings = {"max_retries": 3, "source_fallback": True}

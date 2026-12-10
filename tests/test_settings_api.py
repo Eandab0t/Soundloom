@@ -5,6 +5,8 @@ Two properties matter here:
 2. PUT /api/settings must validate input and must not let a blank password
    field wipe an already-configured secret.
 """
+import os
+
 import pytest
 from pydantic import ValidationError
 
@@ -190,23 +192,25 @@ class TestValidation:
         with pytest.raises(ValidationError):
             SettingsUpdate(library_path=r"C:relative\music")
 
+    @pytest.mark.skipif(os.name != "nt", reason="Windows path semantics")
     def test_windows_drive_absolute_accepted(self):
         assert SettingsUpdate(library_path=r"C:\Music").library_path == r"C:\Music"
 
+    @pytest.mark.skipif(os.name != "nt", reason="Windows path semantics")
     def test_windows_unc_accepted(self):
         assert SettingsUpdate(
             library_path=r"\\server\share\music"
         ).library_path == r"\\server\share\music"
 
-    def test_absolute_paths_accepted(self):
-        assert SettingsUpdate(library_path="C:/Music").library_path == "C:/Music"
-        assert SettingsUpdate(download_path="/home/me/Music").download_path == "/home/me/Music"
+    def test_absolute_paths_accepted(self, tmp_path):
+        music = str(tmp_path / "Music")
+        assert SettingsUpdate(library_path=music, download_path=music).download_path == music
 
-    def test_full_valid_form_passes(self):
+    def test_full_valid_form_passes(self, tmp_path):
         payload = SettingsUpdate(
             theme="light",
-            library_path="C:/Music",
-            download_path="C:/Downloads",
+            library_path=str(tmp_path / "Music"),
+            download_path=str(tmp_path / "Downloads"),
             folder_template="{artist}\\{title}.{format}",
             duplicate_policy="overwrite",
             max_concurrent_downloads=5,

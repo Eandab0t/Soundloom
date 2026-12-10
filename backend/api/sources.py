@@ -110,7 +110,7 @@ async def preview_download(data: dict):
     if output_format not in {"mp3", "m4a", "flac", "ogg", "wav"}:
         raise HTTPException(400, f"Unsupported output format: {output_format}")
     settings = config.get_all()
-    folder_template = settings.get("folder_template", "{album_artist}\\{album}\\{track_number} - {title}.{format}")
+    folder_template = settings.get("folder_template", config.DEFAULTS["folder_template"])
     validate_folder_template(folder_template)
 
     source_name = detect_source(url)

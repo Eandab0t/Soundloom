@@ -249,15 +249,26 @@ async def ws_events(websocket: WebSocket):
     """Single WebSocket channel for all real-time events (jobs, library, logs)."""
     await websocket.accept()
     queue = await subscribe()
-    try:
+    async def send_events():
         while True:
-            msg = await queue.get()
-            await websocket.send_text(msg)
+            await websocket.send_text(await queue.get())
+
+    async def wait_for_disconnect():
+        while True:
+            if (await websocket.receive())["type"] == "websocket.disconnect":
+                return
+
+    tasks = [asyncio.create_task(send_events()), asyncio.create_task(wait_for_disconnect())]
+    try:
+        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            task.result()
     except WebSocketDisconnect:
         pass
-    except Exception:
-        pass
     finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
         unsubscribe(queue)
 
 

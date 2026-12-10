@@ -748,7 +748,7 @@ async def _process_job(job: dict):
         await _ensure_not_cancelled(job_id)
         await _set_state(job_id, JobState.ORGANIZING, 90)
         await emit_job_update(job_id, "organizing", 90)
-        folder_template = settings.get("folder_template", "{album_artist}\\{album}\\{track_number} - {title}.{format}")
+        folder_template = settings.get("folder_template", config.DEFAULTS["folder_template"])
         library_path = settings.get("library_path", str(Path.home() / "Music"))
         dup_policy = settings.get("duplicate_policy", "keep_separate")
 

@@ -346,6 +346,7 @@ class TestRePoint:
 
     async def test_repoint_does_not_buy_a_gate_bypass(self, env):
         """The whole difference from accept: the gate is re-armed, not waived."""
+        env._cache["source_fallback"] = False
         await init_db()
         try:
             job = await _blocked_job(source_url="ytsearch1:The%20Cardigans%20Lovefool")
@@ -356,10 +357,7 @@ class TestRePoint:
             await dl._process_job(claimed)
             after = await _job(job["id"])
             assert not _FakeDownloader.reached, "a re-point bypassed the gate"
-            # The gate fired again, against the *corrected* intent - which is
-            # what makes a re-point honest rather than a slow accept. A search
-            # job whose gate trips is rerouted to the next source rather than
-            # failed outright, so the evidence is the fresh block.
+            # The gate judged the corrected intent on the stubbed source.
             block = json.loads(after["match_block"])
             assert block["wanted_artist"] == "Still Wrong"
             assert block["score"] < 70

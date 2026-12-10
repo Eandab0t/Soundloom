@@ -276,6 +276,7 @@ class TestDownloadReliability:
                     return str(f)
                 return None
 
+            monkeypatch.setattr(D.DeezerDownloader, "_resolve_executable", lambda self: "deemix")
             monkeypatch.setattr(D.DeezerDownloader, "_run_deemix", fake_run_deemix)
             monkeypatch.setattr(D.DeezerDownloader, "_find_downloaded_file", fake_find)
 

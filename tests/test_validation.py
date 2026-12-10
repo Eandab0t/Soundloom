@@ -28,10 +28,12 @@ class TestValidatePath:
 
 
 class TestValidateAbsolutePath:
+    @pytest.mark.skipif(os.name != "nt", reason="Windows path semantics")
     def test_windows_drive_absolute_passes(self):
         result = validate_absolute_path(r"C:\Users\Ean\Music")
         assert result == r"C:\Users\Ean\Music"
 
+    @pytest.mark.skipif(os.name != "nt", reason="Windows path semantics")
     def test_windows_unc_passes(self):
         result = validate_absolute_path(r"\\server\share\music")
         assert result == r"\\server\share\music"
