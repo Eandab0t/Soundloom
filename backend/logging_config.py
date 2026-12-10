@@ -88,6 +88,7 @@ def get_request_id() -> str:
 
 def setup_logging(log_dir: Path, json_output: bool = False, level: str = "INFO"):
     """Configure application logging with file rotation and optional JSON output."""
+    log_dir.mkdir(parents=True, exist_ok=True)
     root = logging.getLogger()
     root.setLevel(getattr(logging, level.upper(), logging.INFO))
 

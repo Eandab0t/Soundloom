@@ -16,13 +16,17 @@ from pathlib import Path
 from ..errors import ValidationError
 from ..validation import validate_folder_template, sanitize_filename, validate_absolute_path
 
+from ..pipeline.normalize import parse_artists
+
 logger = logging.getLogger(__name__)
 
 
 def render_template(template: str, metadata: dict) -> str:
     """Render a folder template string with metadata variables."""
     safe = {k: _sanitize(v) for k, v in metadata.items()}
-    result = template
+    if "{primary_artist}" in template and not safe.get("primary_artist"):
+        safe["primary_artist"] = _sanitize(parse_artists(metadata.get("artist") or "")["primary"])
+    result = template.replace("\\", "/")
     for key, val in safe.items():
         result = result.replace(f"{{{key}}}", val or "Unknown")
     result = re.sub(r"\{[^}]+\}", "Unknown", result)

@@ -377,8 +377,7 @@ async def _already_indexed(file_path: str) -> dict | None:
 def _op_metadata(row: dict, staged_path: str = "") -> dict:
     """Metadata needed to place a recovered file exactly where it belongs.
 
-    The default folder template keys on album_artist/album/track_number/format,
-    so anything missing here would land the resumed file under "Unknown".
+    The organizer derives the primary artist from the saved credit when needed.
     """
     return {
         "title": row.get("title") or "",
@@ -452,7 +451,7 @@ async def _resume_from_staged(row: dict, staged_path: str) -> dict | None:
     settings = config.get_all()
     library_path = settings.get("library_path") or str(Path.home() / "Music")
     folder_template = settings.get(
-        "folder_template", "{album_artist}\\{album}\\{track_number} - {title}.{format}"
+        "folder_template", config.DEFAULTS["folder_template"]
     )
     duplicate_policy = settings.get("duplicate_policy", "keep_separate")
 

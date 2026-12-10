@@ -4,6 +4,7 @@ import aiosqlite
 import logging
 from contextlib import asynccontextmanager
 from . import config
+from .pipeline.normalize import parse_artists
 
 logger = logging.getLogger(__name__)
 
@@ -178,6 +179,10 @@ async def init_db():
     global _db
     _db = await aiosqlite.connect(str(config.DB_PATH))
     _db.row_factory = aiosqlite.Row
+    await _db.create_function(
+        "primary_credit", 1, lambda credit: parse_artists(credit or "")["primary"],
+        deterministic=True,
+    )
     for pragma in _PRAGMAS:
         try:
             await _db.execute(pragma)

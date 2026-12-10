@@ -103,3 +103,45 @@ class TestListArtists:
             assert await list_artists(search="zzzz") == []
         finally:
             await close_db()
+
+
+async def test_main_artist_cards_filter_and_sort_the_same_tracks(lib_db):
+    from backend.api import library
+    from backend.database import close_db, execute, init_db
+
+    await init_db()
+    try:
+        rows = [
+            ("Collab", "Zebra feat. Guest", "Alpha", "present", "active"),
+            ("Older Collab", "Alpha, Guest", "", "present", "active"),
+            ("Solo", "Zebra", "Zebra", "present", "active"),
+            ("Archived", "Alpha", "Alpha", "present", "archived"),
+            ("Missing", "Alpha", "Alpha", "missing", "active"),
+        ]
+        for row in rows:
+            await execute(
+                "INSERT INTO tracks (file_path, title, artist, primary_artist, file_status, "
+                "library_status) VALUES (?, ?, ?, ?, ?, ?)", (row[0], *row),
+            )
+
+        cards = await library.list_artists(search="", sort="")
+        assert [(card["name"], card["track_count"]) for card in cards] == [
+            ("Alpha", 2), ("Zebra", 1),
+        ]
+        assert [a["name"] for a in await library.list_artists(search="alp")] == ["Alpha"]
+        assert await library.list_artists(search="Guest") == []
+
+        async def tracks(artist="", order="ASC"):
+            result = await library.list_tracks(
+                sort="artist", order=order, artist=artist, library_status="active",
+                limit=100, offset=0,
+            )
+            return [(t["title"], t["artist"]) for t in result["tracks"]]
+
+        assert await tracks("Alpha") == [
+            ("Collab", "Zebra feat. Guest"), ("Older Collab", "Alpha, Guest"),
+        ]
+        assert [t[0] for t in await tracks(order="DESC")] == ["Solo", "Collab", "Older Collab"]
+        assert [t["title"] for t in await library.get_artist_tracks("Zebra")] == ["Solo"]
+    finally:
+        await close_db()

@@ -14,6 +14,12 @@ dependencies = [
     "cryptography>=44.0",
 ]
 
+[project.optional-dependencies]
+dev = ["pytest", "pytest-asyncio"]
+
+[tool.setuptools.packages.find]
+include = ["backend", "backend.*"]
+
 [project.scripts]
 soundloom = "backend.main:run"
 

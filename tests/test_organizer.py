@@ -127,3 +127,20 @@ class TestPreviewPath:
         p = preview_path({"artist": "A", "title": "T"}, "/music", "{artist}/{title}.mp3")
         assert "A" in p
         assert "T.mp3" in p
+
+
+async def test_default_template_places_collaboration_under_main_artist(tmp_path):
+    from backend.config import DEFAULTS
+
+    source = tmp_path / "staged.mp3"
+    source.write_bytes(b"fixture")
+    lib = tmp_path / "library"
+    template = DEFAULTS["folder_template"]
+    meta = {
+        "title": "Collaboration", "artist": "Main, Guest", "album_artist": "Main, Guest",
+        "album": "Single", "track_number": 1, "format": "mp3",
+    }
+    expected = lib / "Main" / "Single" / "1 - Collaboration.mp3"
+    assert preview_path(meta, str(lib), template) == str(expected)
+    assert await organize_file(str(source), meta, str(lib), template) == str(expected)
+    assert expected.read_bytes() == b"fixture"

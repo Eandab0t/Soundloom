@@ -107,7 +107,7 @@ DEFAULTS = {
     "theme": "dark",
     "library_path": str(Path.home() / "Music"),
     "download_path": str(Path.home() / "Downloads" / "Music"),
-    "folder_template": "{album_artist}\\{album}\\{track_number} - {title}.{format}",
+    "folder_template": "{primary_artist}\\{album}\\{track_number} - {title}.{format}",
     "default_format": "mp3",
     "default_quality": "balanced",
     "max_concurrent_downloads": 3,

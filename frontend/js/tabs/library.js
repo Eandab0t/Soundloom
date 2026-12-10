@@ -9,6 +9,7 @@ export const Library = {
   selected: new Set(),
 
   init() {
+    this.loadArtists();
     // Typing an artist name offers the artist (jump straight to their
     // tracks) instead of only matching individual track titles.
     attachArtistAutocomplete(document.getElementById('lib-search'), {
@@ -710,8 +711,10 @@ export const Library = {
       const data = await API.get('/api/library/artists' + sortQ);
       const el = document.getElementById('lib-artists-view');
       const filter = document.getElementById('lib-artist-filter');
+      const selectedArtist = filter.value;
       filter.innerHTML = '<option value="">All artists</option>' +
         data.map(a => `<option value="${esc(a.name)}">${esc(a.name)} (${a.track_count})</option>`).join('');
+      filter.value = selectedArtist;
       el.innerHTML = data.length ? `
         <div class="input-row" style="margin-bottom:10px; align-items:center;">
           <strong style="font-size:13px;">${data.length} artist${data.length === 1 ? '' : 's'}</strong>
@@ -752,7 +755,11 @@ export const Library = {
   },
 
   filterArtist(name) {
-    document.getElementById('lib-artist-filter').value = name;
+    const filter = document.getElementById('lib-artist-filter');
+    filter.value = name;
+    if (!filter.value) {
+      filter.add(new Option(name, name, false, true));
+    }
     this._albumFilter = '';
     this.page = 1;
     this.switchView('tracks');
