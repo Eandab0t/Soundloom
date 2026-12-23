@@ -127,3 +127,13 @@ class TestPreviewPath:
         p = preview_path({"artist": "A", "title": "T"}, "/music", "{artist}/{title}.mp3")
         assert "A" in p
         assert "T.mp3" in p
+
+    def test_backslash_template_is_split_into_folders(self):
+        # A Windows-style template must create real folders on every platform, not one
+        # file whose name contains backslashes.
+        p = preview_path({"artist": "A", "album": "B", "title": "T"}, "/music",
+                         "{artist}\\{album}\\{title}.mp3")
+        assert p == str(Path("/music") / "A" / "B" / "T.mp3")
+        rendered = render_template("{artist}\\{album}\\{track}.{format}",
+                                   {"artist": "A", "album": "B", "track": 1, "format": "mp3"})
+        assert rendered == "A/B/1.mp3"
