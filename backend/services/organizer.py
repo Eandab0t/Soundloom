@@ -26,6 +26,11 @@ def render_template(template: str, metadata: dict) -> str:
     for key, val in safe.items():
         result = result.replace(f"{{{key}}}", val or "Unknown")
     result = re.sub(r"\{[^}]+\}", "Unknown", result)
+    # Templates are often written with Windows separators ("{artist}\\{album}"). On POSIX a
+    # backslash is a legal filename character, so an unnormalised template put every track
+    # in the library root under a literal "Artist\\Album" name and disabled duplicate
+    # detection. Metadata values are already stripped of backslashes by _sanitize().
+    result = result.replace("\\", "/")
     return result
 
 
