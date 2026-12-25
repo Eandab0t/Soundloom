@@ -86,7 +86,7 @@ async def organize_file(source_path: str, metadata: dict, library_path: str,
             logger.info(f"Skipping duplicate: {final_path}")
             return str(final_path)
         elif duplicate_policy == "overwrite":
-            final_path.unlink()
+            pass  # _atomic_move's os.replace() overwrites the destination atomically
         else:
             counter = 1
             while final_path.exists():

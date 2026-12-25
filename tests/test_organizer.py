@@ -112,6 +112,59 @@ class TestOrganizeFile:
             ))
             assert result1 == result2
 
+    def test_duplicate_overwrite_replaces_content(self):
+        with tempfile.TemporaryDirectory() as td:
+            src1 = Path(td) / "a.mp3"
+            src1.write_bytes(b"old audio")
+            lib = Path(td) / "lib"
+            lib.mkdir()
+
+            result1 = _run(organize_file(
+                str(src1), {"title": "T"}, str(lib), "{title}.mp3",
+            ))
+            src2 = Path(td) / "b.mp3"
+            src2.write_bytes(b"new audio")
+            result2 = _run(organize_file(
+                str(src2), {"title": "T"}, str(lib), "{title}.mp3",
+                duplicate_policy="overwrite",
+            ))
+            assert result1 == result2
+            assert Path(result2).read_bytes() == b"new audio"
+
+    def test_duplicate_overwrite_survives_failed_move(self, monkeypatch):
+        # If the move after unlinking the old file fails, the old file must
+        # not already be gone - otherwise the overwrite silently loses data.
+        import backend.services.organizer as organizer_mod
+
+        with tempfile.TemporaryDirectory() as td:
+            src1 = Path(td) / "a.mp3"
+            src1.write_bytes(b"old audio")
+            lib = Path(td) / "lib"
+            lib.mkdir()
+
+            result1 = _run(organize_file(
+                str(src1), {"title": "T"}, str(lib), "{title}.mp3",
+            ))
+
+            src2 = Path(td) / "b.mp3"
+            src2.write_bytes(b"new audio")
+
+            def boom(_src, _dst):
+                raise OSError("simulated move failure")
+
+            monkeypatch.setattr(organizer_mod, "_atomic_move", boom)
+            try:
+                _run(organize_file(
+                    str(src2), {"title": "T"}, str(lib), "{title}.mp3",
+                    duplicate_policy="overwrite",
+                ))
+                assert False, "Should have raised"
+            except OSError:
+                pass
+
+            assert Path(result1).exists(), "original file must survive a failed overwrite"
+            assert Path(result1).read_bytes() == b"old audio"
+
     def test_source_not_found(self):
         try:
             _run(organize_file(
